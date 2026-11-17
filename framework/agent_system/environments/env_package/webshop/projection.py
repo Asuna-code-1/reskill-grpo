@@ -16,7 +16,7 @@
 from typing import List
 import re
 
-def webshop_projection(actions: List[str]):
+def webshop_projection(actions: List[str], require_thinking=True):
     """
     A function to process the actions.
     actions: the list of actions to be processed, it is a list of strings.
@@ -54,7 +54,7 @@ def webshop_projection(actions: List[str]):
         # check <think>...</think>
         think_start_idx = original_str.find("<think>")
         think_end_idx = original_str.find("</think>")
-        if think_start_idx == -1 or think_end_idx == -1:
+        if require_thinking and (think_start_idx == -1 or think_end_idx == -1):
             valids[i] = 0
 
         # check if contains any Chinese characters

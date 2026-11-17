@@ -1,0 +1,36 @@
+{
+  "role": "Launcher index only; resolve the shell/Python/Hydra chain for effective settings",
+  "baseline_documentation": "baselines/grpo/README.md",
+  "generic_grpo": {
+    "alfworld": {
+      "train": "framework/launchers/train_grpo_alfworld.sh",
+      "eval": "framework/launchers/test_grpo_alfworld.sh"
+    },
+    "webshop": {
+      "train": "framework/launchers/train_grpo_webshop.sh",
+      "eval": "framework/launchers/test_grpo_webshop.sh"
+    },
+    "scienceworld": {
+      "train": "framework/launchers/train_grpo_scienceworld.sh",
+      "eval": "framework/launchers/test_grpo_scienceworld.sh"
+    },
+    "search": {
+      "train": "framework/launchers/train_grpo_search.sh",
+      "eval": "framework/launchers/test_grpo_search.sh"
+    }
+  },
+  "reskill": {
+    "alfworld": "framework/launchers/train_reskill_alfworld.sh",
+    "webshop": "framework/launchers/train_reskill_webshop.sh",
+    "scienceworld": "framework/launchers/train_reskill_scienceworld.sh",
+    "search": "framework/launchers/train_reskill_search.sh"
+  },
+  "alfworld_local": {
+    "grpo_historical_128": "framework/launchers/local_train/run_qwen35_4b_alfworld_grpo_4gpu.sh",
+    "grpo_fixed_140": "framework/launchers/local_train/run_qwen35_4b_alfworld_grpo_full140_4gpu.sh",
+    "grpo_resume50_fixed_140": "framework/launchers/local_train/run_qwen35_4b_alfworld_grpo_full140_resume50_4gpu.sh",
+    "initial_skill_only_fixed_140": "framework/launchers/local_train/run_qwen35_4b_alfworld_initial_skill_full140_4gpu.sh",
+    "reskill_historical_128": "framework/launchers/local_train/run_qwen35_4b_fresh_kl_eos_fixed.sh"
+  },
+  "performance_remeasured_in_this_publication": false
+}

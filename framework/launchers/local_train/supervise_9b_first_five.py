@@ -2,6 +2,10 @@
 import json,math,re,subprocess,time
 from pathlib import Path
 import pynvml
+def read_jsonl(path):
+ with path.open() as handle:
+  return [json.loads(line) for line in handle if line.strip()]
+
 assets=Path('/data/fd/donghaosen/Self-Distillation-AgentRL')
 r=json.loads((assets/'training/current-run.json').read_text());d=Path(r['attempt_directory'])
 pynvml.nvmlInit();handles=[pynvml.nvmlDeviceGetHandleByIndex(i) for i in r['gpus']]
@@ -33,15 +37,33 @@ while True:
  if not reported_five and all(s in rows for s in first_steps):
   finite=all(math.isfinite(v) for s in first_steps for k,v in rows[s].items() if k.startswith('actor/'))
   report={'five_steps_completed':True,'actor_metrics_finite':finite,'sampled_peak_gib':peaks,'steps':{s:rows[s] for s in first_steps},'time':time.time()}
+  if r.get('method')=='grpo':
+   report['grpo_only_verified']=not r.get('audit_skills') and not r.get('rewrite_quality_enabled') and all(not any(k.startswith(('skill_refinement/','rewrite_quality/','actor/sft','actor/refinement','actor/rewrite_quality')) for k in rows[s]) for s in first_steps)
+   if r.get('strict_eval') and r.get('task')=='alfworld':
+    startup_path=d/'startup-verification.json'
+    startup=json.loads(startup_path.read_text()) if startup_path.exists() else {}
+    report['validation_configuration_verified']=(startup.get('name')==r['name'] and
+        startup.get('strict_eval_runtime_verified') is True and
+        startup.get('validation_size')==r['validation_size']==140 and
+        'val/success_rate' in rows[last_first_step])
   if r.get('rewrite_quality_enabled') or r.get('audit_skills'):
-   traces=assets/'training/checkpoints/reskill_grpo/alfworld'/r['name']/'skill_refinement'
-   step_groups={step:[g for line in (traces/f'step-{step}.jsonl').read_text().splitlines() for g in json.loads(line)['groups']] for step in first_steps}
+   traces=assets/'training/checkpoints/reskill_grpo'/r.get('task','alfworld')/r['name']/'skill_refinement'
+   step_groups={step:[g for row in read_jsonl(traces/f'step-{step}.jsonl') for g in row['groups']] for step in first_steps}
    placeholders={'revised skill','your skill','procedural skill','rewritten skill','skill'}
    label=lambda value:re.sub(r'[\W_]+',' ',str(value).casefold()).strip()
    semantic={step:{'unique_initial':len({g['initial_skill'] for g in groups if g['initial_skill']}),
                          'accepted_placeholders':sum(g['accepted'] and label(g.get('refined_skill','')) in placeholders for g in groups)} for step,groups in step_groups.items()}
    report['skill_semantics']=semantic
    report['skill_semantics_verified']=all(v['unique_initial']>1 and v['accepted_placeholders']==0 for v in semantic.values())
+   if r.get('rewrite_enabled') is False:
+    report['feedback_rewrite_disabled_verified']=all(
+        rows[step].get('skill_refinement/rewrite_attempt_rate')==0 and
+        all(g.get('reason')=='rewrite_disabled' and 'raw_rewrite' not in g and not g['accepted']
+            for g in step_groups[step]) for step in first_steps)
+   if r.get('skill_sft_enabled') is False:
+    report['skill_sft_disabled_verified']=all(
+        not any(k.startswith('actor/skill_refinement_') for k in rows[step])
+        for step in first_steps)
    if r.get('rewrite_quality_enabled'):
     evaluated=[g for g in step_groups[last_first_step] if 'rewrite_quality' in g]
     schedule=all(rows[step].get('rewrite_quality/active_step')==int(step==last_first_step) for step in first_steps)
@@ -54,11 +76,17 @@ while True:
    else:
     report['quality_supervision_disabled_verified']=all(rows[step].get('rewrite_quality/active_step')==0 for step in first_steps)
   if r.get('save_validation_skills'):
-   skill_file=assets/'training/checkpoints/reskill_grpo/alfworld'/r['name']/f'validation_skills/step-{last_first_step}.jsonl'
-   skills=[json.loads(line) for line in skill_file.read_text().splitlines()] if skill_file.exists() else []
+   skill_file=assets/'training/checkpoints/reskill_grpo'/r.get('task','alfworld')/r['name']/f'validation_skills/step-{last_first_step}.jsonl'
+   skills=read_jsonl(skill_file) if skill_file.exists() else []
    report['validation_skills_saved']=len(skills)==r['validation_size']
    report['validation_skills_count']=len(skills)
    report['validation_valid_skills']=sum(row['skill_valid'] for row in skills)
+   if r.get('strict_eval') and r.get('task')=='alfworld':
+    manifest=json.loads(Path(r['validation_manifest']).read_text())
+    expected=[row['gamefile'] for row in manifest['games']]
+    actual=[row['gamefile'] for row in skills]
+    report['validation_unique_instances']=len(set(actual))
+    report['validation_full_set_verified']=actual==expected and len(set(actual))==r['validation_size']
   (d/'five-step-supervision-report.json').write_text(json.dumps(report,indent=2)+'\n')
   print('FIRST_FIVE_VERIFIED '+json.dumps({'finite':finite,'peak_gib':peaks}),flush=True)
   reported_five=True

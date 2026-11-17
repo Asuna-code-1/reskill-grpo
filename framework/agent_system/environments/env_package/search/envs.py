@@ -15,6 +15,7 @@
 
 import asyncio
 import concurrent.futures
+import hashlib
 from typing import Any, Dict, List, Tuple
 
 import gym
@@ -80,7 +81,9 @@ class SearchMultiProcessEnv(gym.Env):
         }
         env.reset(extras)
         obs = kwargs["question"]
-        info = {'data_source': kwargs.get("data_source", "unknown")}
+        source = kwargs.get('data_source', 'unknown')
+        identity = f"search:{source}:" + hashlib.sha256(str(obs).encode('utf-8')).hexdigest()
+        info = {'data_source': source, 'eval_task_id': identity}
         return obs, info
     
     def _sync_step(self, env, action: str):
@@ -102,7 +105,7 @@ class SearchMultiProcessEnv(gym.Env):
 
         pad_n = self.batch_size - len(kwargs)
         dummy_kw = {
-                    "ground_truth": "",
+                    "ground_truth": {"target": []},
                     "question": "",
                     "data_source": "unkown",
                 }

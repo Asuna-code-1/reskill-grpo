@@ -1,0 +1,71 @@
+{
+  "checked_at_utc": "2026-11-17T02:40:54.385346+00:00",
+  "source_files_verified": 1210,
+  "source_bytes": 6492679,
+  "source_hashes_verified": true,
+  "cpu_unit_tests": {
+    "passed": 119,
+    "seconds": 15.498,
+    "command": "cd framework && python -m unittest discover -s tests -p test_*.py -v",
+    "environment": "Existing agentrl-reskill Python 3.10 environment; CUDA_VISIBLE_DEVICES empty"
+  },
+  "shell_syntax_files_passed": 199,
+  "python_syntax_files_passed": 523,
+  "all_python_syntax_passed": false,
+  "known_upstream_syntax_errors": [
+    {
+      "path": "framework/verl/workers/critic/dp_critic.py",
+      "line": 81,
+      "reason": "Assignment is split after = without parentheses or a continuation.",
+      "matches_upstream_base": true,
+      "sha256": "065468af7b2aa1a95b86789466c499e0293eaa8b918879d7fbe1c030bfc50d25",
+      "scope": "Unused critic implementation for the GRPO advantage-estimator path; source is preserved unchanged."
+    }
+  ],
+  "upstream_grpo_entrypoints": [
+    {
+      "path": "framework/launchers/train_grpo_alfworld.sh",
+      "matches_upstream_base": true
+    },
+    {
+      "path": "framework/launchers/test_grpo_alfworld.sh",
+      "matches_upstream_base": true
+    },
+    {
+      "path": "framework/launchers/train_grpo_webshop.sh",
+      "matches_upstream_base": true
+    },
+    {
+      "path": "framework/launchers/test_grpo_webshop.sh",
+      "matches_upstream_base": true
+    },
+    {
+      "path": "framework/launchers/train_grpo_scienceworld.sh",
+      "matches_upstream_base": true
+    },
+    {
+      "path": "framework/launchers/test_grpo_scienceworld.sh",
+      "matches_upstream_base": true
+    },
+    {
+      "path": "framework/launchers/train_grpo_search.sh",
+      "matches_upstream_base": true
+    },
+    {
+      "path": "framework/launchers/test_grpo_search.sh",
+      "matches_upstream_base": true
+    }
+  ],
+  "model_training_started": false,
+  "model_evaluation_started": false,
+  "source_implementation_changed_during_publication": false,
+  "credentials_datasets_weights_logs_environments_published": false,
+  "publication_scan": {
+    "indexed_files": 1238,
+    "credential_scan": "passed",
+    "internal_symlinks_verified": 11,
+    "changed_files": 241,
+    "deleted_files": 0,
+    "markdown_links_checked": true
+  }
+}

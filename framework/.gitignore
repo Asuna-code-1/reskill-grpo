@@ -161,17 +161,3 @@ outputs
 !/tests/test_no_thinking.py
 
 !/tests/test_runtime_guards.py
-
-# Source publication excludes machine-local experiments and credentials.
-/runs/
-/data
-/hf_cache
-/compat_wheels/
-AGENTS.md
-.credentials/
-*.key
-*.pem
-*.safetensors
-.env.*
-!/tests/
-!/tests/*.py

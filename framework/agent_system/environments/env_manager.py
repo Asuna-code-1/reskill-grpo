@@ -448,6 +448,8 @@ class GymCardEnvironmentManager(EnvironmentManagerBase):
 class WebshopEnvironmentManager(EnvironmentManagerBase):
     def __init__(self, envs, projection_f, config):
         self.memory = SimpleMemory()
+        if config.env.get('disable_thinking', False):
+            projection_f = partial(projection_f, require_thinking=False)
         super().__init__(envs, projection_f, config)
     
     def reset(self, kwargs) -> Dict[str, Any]:
@@ -575,13 +577,13 @@ class WebshopEnvironmentManager(EnvironmentManagerBase):
             reformatted_available_actions = "\n".join(f"'{s}'," for s in available_actions)
 
             if init or self.config.env.history_length <= 0:
-                obs = WEBSHOP_TEMPLATE_NO_HIS.format(
+                obs = webshop_prompt_template(False, self.config.env.get('disable_thinking', False)).format(
                     task_description=self.tasks[env_idx],
                     current_observation=text_obs[local_idx],
                     available_actions=reformatted_available_actions
                 )
             else:
-                obs = WEBSHOP_TEMPLATE.format(
+                obs = webshop_prompt_template(True, self.config.env.get('disable_thinking', False)).format(
                     task_description=self.tasks[env_idx],
                     step_count=len(self.memory[env_idx]),
                     history_length=valid_lens[env_idx],
@@ -592,7 +594,7 @@ class WebshopEnvironmentManager(EnvironmentManagerBase):
                 )
                 if len(obs) > 13000:
                     print(f"Warning len(obs)={len(obs)} is too long")
-                    obs = WEBSHOP_TEMPLATE_NO_HIS.format(
+                    obs = webshop_prompt_template(False, self.config.env.get('disable_thinking', False)).format(
                         task_description=self.tasks[env_idx],
                         current_observation=text_obs[local_idx],
                         available_actions=reformatted_available_actions
@@ -780,7 +782,9 @@ def make_envs(config, train_group_n_override=None):
             attr_path = os.path.join(os.path.dirname(__file__), 'env_package/webshop/webshop/data/items_ins_v2.json')
         env_kwargs = {
                     'observation_mode': 'text', 
-                    'num_products': None, 
+                    # Native WebShop selects its search index by num_products.
+                    # Match the 1k catalog to indexes_1k instead of full indexes.
+                    'num_products': 1000 if config.env.webshop.use_small else None,
                     'human_goals': config.env.webshop.human_goals,
                     'file_path': file_path,
                     'attr_path': attr_path

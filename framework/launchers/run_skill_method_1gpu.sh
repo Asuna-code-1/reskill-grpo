@@ -17,8 +17,8 @@ shift 2
 METHOD_OVERRIDES=()
 case "${METHOD}" in
     reskill_grpo)
-        if [[ "${TASK}" != "alfworld" ]]; then
-            echo "ReSkill-GRPO currently supports ALFWorld text tasks." >&2
+        if [[ "${TASK}" != "alfworld" && "${TASK}" != "webshop" && "${TASK}" != "scienceworld" && "${TASK}" != "search" ]]; then
+            echo "ReSkill-GRPO supports ALFWorld text, WebShop, ScienceWorld, and SearchQA tasks." >&2
             exit 2
         fi
         TRAINER_MODULE=verl.trainer.main_ppo
@@ -296,7 +296,7 @@ case "${TASK}" in
         )
         ;;
     search)
-        TRAIN_DATA="${DATA_ROOT}/searchR1_processed_direct/train.parquet"
+        TRAIN_DATA="${SEARCH_TRAIN_DATA:-${DATA_ROOT}/searchR1_processed_direct/train.parquet}"
         VAL_DATA="$(python "${SCRIPT_DIR}/prepare_search_eval_subset.py" --data-root "${DATA_ROOT}")"
         DEFAULT_SKILLS_DIR=skills/search
         DEFAULT_MAX_PROMPT_LENGTH=4096

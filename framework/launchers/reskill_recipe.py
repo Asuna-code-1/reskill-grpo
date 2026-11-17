@@ -11,6 +11,8 @@ from uuid import uuid4
 def recipe():
     root = Path(__file__).resolve().parents[1]
     env = dict(os.environ)
+    task = env.get('RESKILL_TASK', 'alfworld')
+    if task not in {'alfworld','webshop','scienceworld','search'}:raise ValueError('Unsupported ReSkill task')
     defaults = {
         'PAPER_CONFIG': '1', 'GPU_ID': '0,1,2,3', 'TRAIN_DATA_SIZE': '16',
         'VAL_DATA_SIZE': '128', 'GROUP_SIZE': '8', 'PPO_MINI_BATCH_SIZE': '256',
@@ -32,7 +34,7 @@ def recipe():
     count = len(env['GPU_ID'].split(','))
     overrides = [
         'algorithm.gamma=0.95', f'trainer.n_gpus_per_node={count}',
-        'trainer.project_name=agentic_alfworld', f'trainer.logger=[console,{backend}]',
+        f'trainer.project_name=agentic_{task}', f'trainer.logger=[console,{backend}]',
         '+actor_rollout_ref.rollout.engine_kwargs.vllm.gdn_prefill_backend=triton',
     ]
     return root, env, overrides
@@ -43,19 +45,23 @@ def main():
     args = sys.argv[1:]
     dry = '--print-config' in args
     args = [arg for arg in args if arg != '--print-config']
-    command = ['bash', str(root / 'launchers/run_reskill_grpo_1gpu.sh'), 'alfworld', *overrides, *args]
+    command = ['bash', str(root / 'launchers/run_reskill_grpo_1gpu.sh'), env.get('RESKILL_TASK','alfworld'), *overrides, *args]
     # Never export credentials or the whole inherited environment in a manifest.
     keys = ['MODEL_PATH', 'CONDA_ENV', 'PROJECT_ROOT', 'DATA_ROOT', 'GPU_ID', 'PAPER_CONFIG',
             'TRAIN_DATA_SIZE', 'VAL_DATA_SIZE', 'GROUP_SIZE', 'PPO_MINI_BATCH_SIZE',
             'TOTAL_TRAINING_STEPS', 'MAX_ENV_STEPS', 'MAX_PROMPT_LENGTH', 'MAX_RESPONSE_LENGTH',
-            'TEST_FREQ', 'EXPERIMENT_NAME', 'WANDB_MODE', 'SAVE_FREQ', 'ALFWORLD_STRICT_EVAL', 'RESKILL_LOGGER']
+            'TEST_FREQ', 'EXPERIMENT_NAME', 'WANDB_MODE', 'SAVE_FREQ', 'ALFWORLD_STRICT_EVAL', 'RESKILL_LOGGER','RESKILL_TASK','WEBSHOP_USE_SMALL','WEBSHOP_WORKER_PYTHON','WEBSHOP_GOAL_CATALOG_SEED',
+            'SCIENCEWORLD_WORKER_PYTHON','SCIENCEWORLD_REWARD_MODE','SCIENCEWORLD_JAVA_OPTIONS',
+            'SEARCH_TRAIN_DATA','SEARCH_URL','SEARCH_EVAL_PER_SOURCE','SEARCH_EVAL_SUBSET_SEED']
     manifest = {'environment': {key: env[key] for key in keys if key in env}, 'command': command}
     if dry:
         print(json.dumps(manifest, indent=2))
         return
     if not env.get('TMUX'):
         raise SystemExit('Run authorized training inside tmux.')
-    destination = root / 'checkpoints/reskill_grpo/alfworld' / env['EXPERIMENT_NAME']
+    task_name = env.get('RESKILL_TASK','alfworld')
+    checkpoint_task = 'searchQA' if task_name == 'search' else task_name
+    destination = root / 'checkpoints/reskill_grpo' / checkpoint_task / env['EXPERIMENT_NAME']
     if destination.exists():
         raise SystemExit(f'Run directory already exists; choose another name: {destination}')
     # Refuse CLI overrides of identity/output paths which could bypass isolation.

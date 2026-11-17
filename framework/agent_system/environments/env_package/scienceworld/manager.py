@@ -12,9 +12,14 @@ disconnect OBJ; use TOOL on OBJ; look around; look at OBJ; look in OBJ;
 read OBJ; move OBJ to CONTAINER; pick up OBJ; put down OBJ;
 pour OBJ into CONTAINER; dunk CONTAINER into LIQUID; mix CONTAINER;
 go to ROOM; eat OBJ; flush OBJ; focus on OBJ; wait; wait1; task; inventory.
-Use object names from observations. If the environment asks you to disambiguate,
-answer with the corresponding option number as your next action.
-Return exactly one action in <action>...</action>, with no reasoning or extra text.
+Use actual object names from observations. OBJ, TOOL, CONTAINER, LIQUID, and ROOM
+are placeholders in the action forms, not literal command arguments; replace them
+with the observed object or room name. If the environment asks you to disambiguate,
+return the corresponding option number as the action.
+Your entire reply must consist of exactly one <action> element containing one
+concrete command or disambiguation number. End your reply immediately after
+</action>. Do not put any text before or after this element. Never append notes,
+explanations, reasoning, analysis, self-corrections, alternatives, or another action.
 """
 
 

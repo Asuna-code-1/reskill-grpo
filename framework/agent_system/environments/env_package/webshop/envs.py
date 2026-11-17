@@ -16,6 +16,8 @@
 import ray
 import gym
 import numpy as np
+import os
+from pathlib import Path
 
 # -----------------------------------------------------------------------------
 # Ray remote worker actor -----------------------------------------------------
@@ -34,8 +36,38 @@ class WebshopWorker:
         sys.path.append(project_root)
         from web_agent_site.envs import WebAgentTextEnv  # noqa: WPS433 (runtime import)
         
-        env_kwargs['seed'] = seed
+        env_kwargs = dict(env_kwargs)
+        catalog_seed = env_kwargs.pop('goal_catalog_seed', None)
+        env_kwargs['seed'] = seed if catalog_seed is None else int(catalog_seed)
         self.env = gym.make('WebAgentTextEnv-v0', **env_kwargs)
+        server = self.env.unwrapped.server
+        if (len(server.all_products) <= 1000
+                and int(server.search_engine.num_docs) != len(server.all_products)):
+            raise ValueError('WebShop catalog/search index mismatch: small catalogs require their matching index')
+        if catalog_seed is not None:
+            # All workers must share the same generated/shuffled goal catalog
+            # before applying the disjoint train/eval index ranges.
+            import random
+            import torch
+            from web_agent_site.engine.engine import generate_product_prices
+            from web_agent_site.engine.goal import get_goals
+            if env_kwargs.get('filter_goals') is not None or env_kwargs.get('limit_goals', -1) != -1:
+                raise ValueError('Shared goal catalogs require unfiltered WebShop goals')
+            # JVM/library initialization can consume RNG during the first
+            # constructor. Rebuild only the catalog after initialization, then
+            # reset execution RNG independently for this worker.
+            server = self.env.unwrapped.server
+            random.seed(int(catalog_seed))
+            server.product_prices = generate_product_prices(server.all_products)
+            server.goals = get_goals(server.all_products, server.product_prices, env_kwargs.get('human_goals', False))
+            random.seed(int(catalog_seed))
+            random.shuffle(server.goals)
+            server.weights = [goal['weight'] for goal in server.goals]
+            server.cum_weights = [0] + np.cumsum(server.weights).tolist()
+            server.user_sessions = {}
+            random.seed(seed)
+            np.random.seed(seed)
+            torch.manual_seed(seed)
     
     def step(self, action):
         """Execute a step in the environment"""
@@ -60,6 +92,8 @@ class WebshopWorker:
         info = dict(info or {})
         info['available_actions'] = self.env.get_available_actions()
         info['won'] = False
+        info['webshop_goal_id'] = int(idx)
+        info['task_score'] = 0.0
         return obs, info
     
     def render(self, mode_for_render):
@@ -117,9 +151,32 @@ class WebshopMultiProcessEnv(gym.Env):
         self._rng = np.random.RandomState(seed)
 
         self._env_kwargs = env_kwargs if env_kwargs is not None else {'observation_mode': 'text', 'num_products': None}
+        if os.environ.get('WEBSHOP_GOAL_CATALOG_SEED') is not None:
+            self._env_kwargs = {**self._env_kwargs, 'goal_catalog_seed':int(os.environ['WEBSHOP_GOAL_CATALOG_SEED'])}
 
         # -------------------------- Ray actors setup --------------------------
-        env_worker = ray.remote(**resources_per_worker)(WebshopWorker)
+        worker_options = dict(resources_per_worker)
+        worker_python = os.environ.get('WEBSHOP_WORKER_PYTHON')
+        if worker_python:
+            prefix = Path(worker_python).resolve().parent.parent
+            if not Path(worker_python).is_file():
+                raise ValueError('WebShop worker Python does not exist')
+            project = Path(__file__).resolve().parents[4]
+            worker_options['runtime_env'] = {
+                'py_executable': str(worker_python),
+                'env_vars': {
+                    'PYTHONPATH': str(project) + ':' + str(Path(__file__).parent/'webshop'),
+                    'JAVA_HOME': str(prefix/'lib/jvm'),
+                    'JVM_PATH': str(prefix/'lib/jvm/lib/server/libjvm.so'),
+                    'LD_LIBRARY_PATH': str(prefix/'lib'),
+                    'CUDA_VISIBLE_DEVICES': '',
+                    'PYTHONNOUSERSITE': '1',
+                    'PYTHONHASHSEED': '0',
+                    'OMP_NUM_THREADS': '1',
+                    'OPENBLAS_NUM_THREADS': '1',
+                },
+            }
+        env_worker = ray.remote(**worker_options)(WebshopWorker)
         self._workers = []
         for i in range(self.num_processes):
             worker = env_worker.remote(seed + (i // self.group_n), self._env_kwargs)

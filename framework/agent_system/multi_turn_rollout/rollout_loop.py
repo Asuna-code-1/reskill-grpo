@@ -327,11 +327,24 @@ class TrajectoryCollector:
         phase = "validate" if gen_batch.meta_info.get("validate", False) else "train"
         if refinement is not None:
             n = int(self.config.env.rollout.n) if phase == "train" else 1
+            task_ids = [info.get('eval_task_id') if (refinement.is_scienceworld or refinement.is_search) else info.get('webshop_goal_id')
+                        for info in infos]
             for start in range(0, batch_size, n):
                 if any(str(game) != str(current_gamefiles[start]) for game in current_gamefiles[start:start+n]):
                     raise ValueError("ReSkill-GRPO group contains different gamefiles")
-            refinement_context = refinement.begin_rollout(obs, envs, actor_rollout_wg, phase)
+                if refinement.is_webshop and (task_ids[start] is None or
+                        any(value != task_ids[start] for value in task_ids[start:start+n])):
+                    raise ValueError('ReSkill-GRPO WebShop group contains different goal IDs')
+                if refinement.is_scienceworld and (task_ids[start] is None or
+                        any(value != task_ids[start] for value in task_ids[start:start+n])):
+                    raise ValueError('ReSkill-GRPO ScienceWorld group contains different task IDs')
+                if refinement.is_search and (task_ids[start] is None or
+                        any(value != task_ids[start] for value in task_ids[start:start+n])):
+                    raise ValueError('ReSkill-GRPO SearchQA group contains different question IDs')
+            refinement_context = refinement.begin_rollout(obs, envs, actor_rollout_wg, phase,
+                                                         task_ids=task_ids)
             refinement_context.update(initial_gamefiles=current_gamefiles.tolist(),
+                                      initial_task_ids=task_ids,
                                       initial_anchors=list(obs['anchor']),
                                       generation_meta_info=dict(gen_batch.meta_info))
             if phase == 'train' and refinement.quality_step():
@@ -487,7 +500,11 @@ class TrajectoryCollector:
             batch.non_tensor_batch['rewards'] = torch_to_numpy(rewards, is_object=True)
             batch.non_tensor_batch['active_masks'] = torch_to_numpy(active_masks, is_object=True)
             if refinement is not None:
-                batch.non_tensor_batch['skill_refinement_next_obs'] = np.asarray(next_obs['text'], dtype=object)
+                # WebShop's formatted text begins with a long task/history
+                # template. Feed its native page observation into the existing
+                # rewrite excerpt budget instead of truncating that template.
+                feedback_key = 'anchor' if str(self.config.env.env_name).lower() in ('webshop','scienceworld','search') else 'text'
+                batch.non_tensor_batch['skill_refinement_next_obs'] = np.asarray(next_obs[feedback_key], dtype=object)
             
             # Update episode lengths for active environments
             batch_list: list[dict] = to_list_of_dict(batch)

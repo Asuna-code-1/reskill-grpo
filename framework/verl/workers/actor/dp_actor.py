@@ -835,7 +835,12 @@ class DataParallelPPOActor(BasePPOActor):
                         metrics.update(pcsd_metrics)
                         metrics["pcsd/coef"] = pcsd_coef
 
-                    if self.config.use_dynamic_bsz:
+                    if self.config.get("normalize_partial_minibatches", False):
+                        # Normalize by the rows actually present in this update.
+                        # A final short minibatch must not shrink the execution
+                        # gradient while keeping the auxiliary SFT mean intact.
+                        loss = policy_loss * (responses.shape[0] / len(mini_batch))
+                    elif self.config.use_dynamic_bsz:
                         # relative to the dynamic bsz
                         loss = policy_loss * (len(data) / self.config.ppo_mini_batch_size)
                     else:

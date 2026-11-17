@@ -234,6 +234,7 @@ custom_reward_function:
 algorithm:
   reskill_grpo:
     enable: False
+    enable_rewrite: True
     rewrite_quality:
       enable: False
       interval: 5
@@ -249,6 +250,7 @@ algorithm:
     max_skill_chars: 1800
     trace_chars_per_step: 384
     require_success: True
+    require_changed_rewrite: False
   gamma: 1.0
   lam: 1.0
   adv_estimator: gae

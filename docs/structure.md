@@ -29,3 +29,7 @@
 ## 补齐之前遗漏的源码
 
 先前源码打包把所有名为 `models` 的目录当作权重目录过滤，误漏了 `verl/models` 和 WebShop 的两个 Python 模块。本次从原工作目录原样补齐这些源码，以及 `packed_hybrid.py`，没有改写实现。权重文件仍不上传。补齐文件和 SHA256 单独记录在 `layout-map.json` 中。
+
+## 2026-11-17 后续同步
+
+最新源文件映射见 [source-sync-20261117.json](source-sync-20261117.json)。历史逐文件布局摘要保留为原整理记录。新增 `framework/docs/` 保存当前本地文档；`baselines/grpo/` 提供纯 GRPO 与消融入口说明。

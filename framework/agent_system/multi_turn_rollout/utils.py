@@ -120,7 +120,18 @@ def adjust_batch(config, data: DataProto, mode="copy") -> DataProto:
         del data
     elif mode == "copy":
         to_add = size_divisor - remainder
-        dup_indices = np.random.choice(bs, to_add, replace=False)
+        if to_add <= bs:
+            # Preserve the native sampling and RNG behavior for valid batches.
+            dup_indices = np.random.choice(bs, to_add, replace=False)
+        else:
+            # Short trajectories can require more than one population of copies.
+            # Extend native no-replacement copying in balanced complete passes;
+            # no sample is dropped and copy counts differ by at most one.
+            passes, tail = divmod(to_add, bs)
+            parts = [np.random.choice(bs, bs, replace=False) for _ in range(passes)]
+            if tail:
+                parts.append(np.random.choice(bs, tail, replace=False))
+            dup_indices = np.concatenate(parts)
         dup_proto = data.select_idxs(dup_indices)
 
         adjusted_batch = DataProto.concat([data, dup_proto])

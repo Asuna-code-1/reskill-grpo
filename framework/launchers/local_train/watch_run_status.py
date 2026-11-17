@@ -15,7 +15,15 @@ while True:
     report=directory/'five-step-supervision-report.json'
     if report.exists():
         result=json.loads(report.read_text())
-        record['first_five_verified']=bool(result['five_steps_completed'] and result['actor_metrics_finite'] and result.get('skill_semantics_verified',False) and result.get('validation_skills_saved',False) and result.get('quality_supervision_disabled_verified',False))
+        method_verified=(result.get('grpo_only_verified',False) if record.get('method')=='grpo' else result.get('skill_semantics_verified',False) and result.get('validation_skills_saved',False) and result.get('quality_supervision_disabled_verified',False))
+        if record.get('method')!='grpo' and record.get('rewrite_enabled') is False:
+            method_verified=method_verified and result.get('feedback_rewrite_disabled_verified',False)
+        if record.get('method')!='grpo' and record.get('skill_sft_enabled') is False:
+            method_verified=method_verified and result.get('skill_sft_disabled_verified',False)
+        if record.get('strict_eval') and record.get('task')=='alfworld':
+            check='validation_configuration_verified' if record.get('method')=='grpo' else 'validation_full_set_verified'
+            method_verified=method_verified and result.get(check,False)
+        record['first_five_verified']=bool(result['five_steps_completed'] and result['actor_metrics_finite'] and method_verified)
         record['first_five_peaks_gib']=result['sampled_peak_gib']
     exitfile=directory/'launcher.exit'
     if exitfile.exists():

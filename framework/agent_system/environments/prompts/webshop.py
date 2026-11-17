@@ -42,3 +42,15 @@ Now it's your turn to take one action for the current step.
 You should first reason step-by-step about the current situation, then think carefully which admissible action best advances the shopping goal. This reasoning process MUST be enclosed within <think> </think> tags. 
 Once you've finished your reasoning, you should choose an admissible action for current step and present it within <action> </action> tags.
 """
+
+def webshop_prompt_template(with_history, disable_thinking=False):
+    """Keep legacy prompts unless action-only generation is explicitly requested."""
+    template = WEBSHOP_TEMPLATE if with_history else WEBSHOP_TEMPLATE_NO_HIS
+    if not disable_thinking:
+        return template
+    instruction = "Now it's your turn to take one action for the current step."
+    return template.split(instruction, 1)[0] + (
+        "Now it's your turn to take one action for the current step.\n"
+        "Choose exactly one admissible action. Output only <action>the action</action>. "
+        "Do not output analysis, reasoning, explanations, or thinking tags.\n"
+    )

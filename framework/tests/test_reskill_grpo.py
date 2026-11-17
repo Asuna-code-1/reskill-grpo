@@ -116,6 +116,57 @@ class ReSkillTests(unittest.TestCase):
     def setUp(self):
         self.tokenizer = Tokenizer()
 
+    def test_initial_skill_only_keeps_conditioning_without_rewrite_or_sft(self):
+        with artifact_directory() as directory:
+            cfg = config()
+            cfg.trainer.default_local_dir = directory
+            cfg.algorithm.reskill_grpo.enable_rewrite = False
+            cfg.algorithm.reskill_grpo.sft_coef = 0
+            t = trainer(cfg)
+            controller = GRPOSkillRefinement(t)
+            observations = {'text': ['Your task is to: find a mug.\nNow take an action.'] * 2,
+                            'anchor': ['same initial observation'] * 2}
+            envs = SimpleNamespace(tasks=['find a mug.'] * 2)
+            with patch.object(controller, '_generate', return_value=['<skill>Inspect visible locations for the mug.</skill>']) as generate:
+                context = controller.begin_rollout(observations, envs, object(), 'train')
+                conditioned = controller.condition_observations(observations, context)
+                self.assertTrue(all('Inspect visible locations for the mug.' in text for text in conditioned['text']))
+                self.assertEqual(observations['text'][0], 'Your task is to: find a mug.\nNow take an action.')
+                episodes = [[{'active_masks': True, 'anchor_obs': 'native observation',
+                              'responses': self.tokenizer.encode('<action>look</action>'),
+                              'rewards': reward, 'is_action_valid': True}] for reward in (10., 0.)]
+                with patch.object(controller, '_rewrite_prompt', side_effect=AssertionError('rewrite called')), \
+                        patch('verl.trainer.ppo.reskill_grpo.sft_payload', side_effect=AssertionError('SFT target constructed')):
+                    controller.finish_rollout(context, episodes, [10., 0.], object(), 'train')
+                self.assertEqual(generate.call_count, 1)
+            advantages = torch.tensor([[1., -1.], [2., -2.]])
+            output = SimpleNamespace(batch={'advantages': advantages.clone(),
+                                           'attention_mask': torch.ones(2, 2),
+                                           'response_mask': torch.ones(2, 2)}, meta_info={'sentinel': True})
+            metrics = {}
+            controller.prepare_actor_batch(output, metrics)
+            self.assertEqual(output.meta_info, {'sentinel': True})
+            self.assertTrue(torch.equal(output.batch['advantages'], advantages))
+            self.assertIsNone(controller.pending_payload)
+            self.assertEqual(metrics['skill_refinement/rewrite_attempt_rate'], 0)
+            self.assertEqual(metrics['skill_refinement/sft_enabled'], 0)
+            audit = json.loads((controller.root / 'step-1.jsonl').read_text())
+            group = audit['groups'][0]
+            self.assertEqual(group['reason'], 'rewrite_disabled')
+            self.assertNotIn('raw_rewrite', group)
+            self.assertEqual(len(group['trajectories']), 2)
+            self.assertEqual(group['initial_skill'], 'Inspect visible locations for the mug.')
+
+    def test_no_rewrite_rejects_active_auxiliary_supervision(self):
+        cfg = config()
+        cfg.algorithm.reskill_grpo.enable_rewrite = False
+        with self.assertRaisesRegex(ValueError, 'requires Skill SFT'):
+            GRPOSkillRefinement(trainer(cfg))
+        cfg.algorithm.reskill_grpo.sft_coef = 0
+        cfg.algorithm.reskill_grpo.rewrite_quality.enable = True
+        with self.assertRaisesRegex(ValueError, 'requires Skill SFT'):
+            GRPOSkillRefinement(trainer(cfg))
+
     def test_strict_parse(self):
         self.assertEqual(parse_skill(' <skill>do checks</skill> ', 20), 'do checks')
         for text in ('plain text', '<skill></skill>', '<skill>x</skill>extra',
@@ -124,6 +175,20 @@ class ReSkillTests(unittest.TestCase):
                 parse_skill(text, 20)
         with self.assertRaises(ValueError):
             parse_skill('<skill>long</skill>', 2)
+
+    def test_skill_preserves_literal_ui_labels_and_comparisons(self):
+        for body in ('Click "Next >" to inspect additional results.',
+                     'Check price < 50 and rating > 4 before buying.',
+                     'Search for the requested item.\nUse "< Prev" to return.'):
+            with self.subTest(body=body):
+                self.assertEqual(parse_skill(f'<skill>{body}</skill>', 200), body)
+
+    def test_literal_angle_support_does_not_accept_nested_markup(self):
+        for body in ('<think>reasoning</think>Check the price.',
+                     '<analysis>reasoning</analysis>',
+                     '<skill>nested</skill>', 'Use <b>bold</b> text.'):
+            with self.subTest(body=body), self.assertRaises(ValueError):
+                parse_skill(f'<skill>{body}</skill>', 200)
 
     def test_prompt_placeholders_cannot_become_positive_skill_targets(self):
         self.assertEqual(parse_skill('<skill>先检查水槽，再清洗杯子。</skill>', 100), '先检查水槽，再清洗杯子。')
@@ -325,7 +390,8 @@ class ReSkillTests(unittest.TestCase):
             self.assertIsNone(controller.pending_payload)
             audit = json.loads((controller.root / 'step-1.jsonl').read_text())
             self.assertEqual(len(audit['groups'][0]['trajectories']), 2)
-            self.assertTrue(audit['groups'][0]['trajectories'][0]['steps'][0]['next_observation'])
+            self.assertEqual(audit['groups'][0]['trajectories'][0]['steps'][0]['next_observation'],
+                             FakeEnvs().obs()['text'][0])  # ALFWorld behavior is unchanged.
             self.assertEqual(len(actor.requests), 3)  # skill, action, rewrite
             previous_audit = (controller.root / 'step-1.jsonl').read_text()
             actor.requests = []

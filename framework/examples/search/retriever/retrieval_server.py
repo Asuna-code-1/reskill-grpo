@@ -364,6 +364,9 @@ if __name__ == "__main__":
     )
     parser.add_argument("--faiss_gpu", action="store_true", help="Use GPU for computation")
     parser.add_argument("--port", type=int, default=8000, help="Port to run the FastAPI server on.")
+    parser.add_argument("--host", type=str, default="127.0.0.1", help="Bind address; default is loopback only.")
+    parser.add_argument("--batch_requests", action="store_true", help="Use the native exact batch-search path.")
+    parser.add_argument("--retrieval_threads", type=int, default=8, help="FAISS CPU threads in the single batching worker.")
 
     args = parser.parse_args()
 
@@ -384,6 +387,16 @@ if __name__ == "__main__":
 
     # 2) Instantiate a global retriever so it is loaded once and reused.
     retriever = get_retriever(config)
+    if args.batch_requests:
+        # Bound working blocks, preserving exact Flat inner-product search.
+        faiss.cvar.distance_compute_blas_database_bs = 65536
+        faiss.cvar.distance_compute_blas_threshold = 1
+        import anyio.to_thread
+        @app.on_event("startup")
+        async def configure_retrieval_admission():
+            anyio.to_thread.current_default_thread_limiter().total_tokens = 256
+        from examples.search.retriever.request_batcher import BatchedRetriever
+        retriever = BatchedRetriever(retriever,worker_init=lambda:faiss.omp_set_num_threads(args.retrieval_threads))
 
     # 3) Launch the server. By default, it listens on http://127.0.0.1:8000
-    uvicorn.run(app, host="0.0.0.0", port=args.port)
+    uvicorn.run(app, host=args.host, port=args.port)

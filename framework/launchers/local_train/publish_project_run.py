@@ -6,13 +6,15 @@ root=Path(__file__).resolve().parents[2]
 assets=Path('/data/fd/donghaosen/Self-Distillation-AgentRL')
 pointer=assets/'training/current-run.json';record=json.loads(pointer.read_text())
 base=root/'runs';destination=base/record['name'];destination.mkdir(parents=True,exist_ok=True)
-checkpoint=assets/'training/checkpoints/reskill_grpo/alfworld'/record['name']
+method=record.get('method','reskill_grpo')
+checkpoint=assets/'training/checkpoints'/method/record.get('task','alfworld')/record['name']
 numerics=assets/'training/numerics'/record['name'];numerics.mkdir(parents=True,exist_ok=True)
 links={'logs':Path(record['attempt_directory']),'checkpoints':checkpoint,
-       'validation_skills':checkpoint/'validation_skills','training_skills':checkpoint/'skill_refinement',
        'numerics':numerics,'resource_traces':assets/'training/resource-traces'/record['name'],
        'model':Path(record['model_path']),'source':root/'local_assets/run_sources'/record['name'],
        'recipe.json':root/'local_assets/recipes'/(record['name']+'.json')}
+if method=='reskill_grpo':
+ links.update(validation_skills=checkpoint/'validation_skills',training_skills=checkpoint/'skill_refinement')
 for name,target in links.items():
  link=destination/name
  if link.is_symlink():

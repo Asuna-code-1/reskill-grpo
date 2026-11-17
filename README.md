@@ -2,6 +2,8 @@
 
 **通过执行反馈改写程序性 Skill，并与 GRPO 联合训练的智能体学习方法。**
 
+2026-11-17 已同步本地完整源码、四环境适配与回归测试，并包含原参考项目的**纯 GRPO baseline**。入口见 [GRPO baseline 与消融](baselines/grpo/README.md)、[环境与源码同步说明](docs/source-update-20261117.md)。
+
 ReSkill-GRPO 在执行任务之前生成一个任务相关的 Skill，让同一组轨迹共享该 Skill；执行结束后，模型根据轨迹与环境反馈改写 Skill，再把通过筛选的改写结果用于辅助 SFT。生成、执行和改写使用同一个策略模型，不需要预先准备静态 Skill 库或额外的改写教师模型。
 
 ## 方法流程
@@ -66,7 +68,7 @@ reskill-grpo/
     └── tests/
 ```
 
-本次整理只移动文件、增加入口链接和更新说明；**不改训练代码、导入方式或实验算法**。核心实现仍在 `framework/` 的原内部路径，`method/` 指向这些文件，避免维护两份代码。完整对应关系见 [目录说明](docs/structure.md)。
+初次整理只调整目录；2026-11-17 更新进一步同步了本地训练代码、配置、测试和环境适配。此次发布复制本地源码，不额外改写算法。核心实现仍在 `framework/` 的原内部路径，`method/` 指向这些文件，避免维护两份代码。完整对应关系见 [目录说明](docs/structure.md)。
 
 ## 核心代码
 
@@ -79,7 +81,7 @@ reskill-grpo/
 | Qwen3.5 打包序列边界处理 | [packed_hybrid.py](framework/verl/models/transformers/packed_hybrid.py) |
 | GRPO、KL 与联合优化接入 | [Actor](framework/verl/workers/actor/dp_actor.py) · [核心损失](framework/verl/trainer/ppo/core_algos.py) |
 
-## 当前 4B 实验配置
+## 历史 4B 参考实验配置
 
 | 配置 | 值 |
 |---|---|
@@ -96,7 +98,7 @@ reskill-grpo/
 | 初始 Skill / 改写生成预算 | 256 / 384 token |
 | 每条环境轨迹上限 | 30 步 |
 
-参数汇总见 [current_4b.json](configs/current_4b.json)；实际启动配置仍由原脚本和 Hydra 覆盖项组成。本仓库不包含模型权重、数据集、日志、checkpoint 或账号凭据。
+这张表及 [current_4b.json](configs/current_4b.json) 保留 2026-11-03 参考配置；后续固定 140 实例验证和 baseline 以 [实验索引](configs/experiment_index.json) 及实际脚本为准。实际启动配置仍由原脚本和 Hydra 覆盖项组成。本仓库不包含模型权重、数据集、日志、checkpoint 或账号凭据。
 
 现有实验入口为 [4B 启动脚本](framework/launchers/local_train/run_qwen35_4b_fresh_kl_eos_fixed.sh)。历史本机脚本的路径设置原样保留；本次没有把它们重写为跨机器安装器。使用原环境运行测试时，进入保留了原内部布局的目录：
 
@@ -112,7 +114,7 @@ python -m unittest discover -s tests -p 'test_*.py' -v
 - 非有限 loss / 梯度会拦截异常更新，并保存诊断；连续异常保留保护停机。
 - 每隔 5 步保存验证时实际生成的 Skill；验证阶段不根据执行结果改写或训练。
 
-当前训练使用 `train` 实例池；周期性验证使用 `valid_seen`。128 次验证允许重复抽取，并非固定覆盖所有 140 个不同实例。单次高分不能直接视为完整验证集或 `valid_unseen` 上的稳定成绩。
+上述历史实验使用 `train` 实例池和 `valid_seen` 验证，128 次验证允许重复抽取，并非固定覆盖全部 140 个实例。更新中另含固定 140 个实例的 GRPO 与初始 Skill 消融脚本。单次高分不能直接视为完整验证集或 `valid_unseen` 上的稳定成绩。
 
 ## 代码来源
 

@@ -1,12 +1,25 @@
 """Ray workers for the pinned, unsimplified AgentGym ScienceWorld protocol."""
 
 from importlib.metadata import version
+import os
+from pathlib import Path
 import re
 from subprocess import TimeoutExpired
 
 import ray
 
 from agent_system.scienceworld_protocol import SCIENCEWORLD_VERSION, resolve_item
+
+
+def scienceworld_java_options(options):
+    """Avoid shared JVM perf files corrupting Py4J's stdout port handshake.
+
+    This disables JVM monitoring counters only, not simulator behavior. Append
+    last so an inherited +UsePerfData cannot re-enable the shared /tmp files.
+    """
+    options = str(options).strip()
+    flag = '-XX:-UsePerfData'
+    return options if options.split() and options.split()[-1] == flag else f'{options} {flag}'.strip()
 
 
 def canonicalize_observation(text):
@@ -51,6 +64,9 @@ class ScienceWorldWorker:
             raise RuntimeError(f"ScienceWorld {SCIENCEWORLD_VERSION} is required for pinned task IDs")
         if max_steps < 1 or reward_mode not in {"score", "success"}:
             raise ValueError("Invalid ScienceWorld horizon or reward mode")
+        # Also protect direct native probes and callers outside the Ray factory.
+        os.environ['JAVA_TOOL_OPTIONS'] = scienceworld_java_options(
+            os.environ.get('JAVA_TOOL_OPTIONS', '-Xmx512m'))
         self.max_steps = int(max_steps)
         self.reward_mode = reward_mode
         self.env = None
@@ -135,10 +151,27 @@ each task for the group. Every validation pass reads the same fixed test file.
         self.max_steps = int(config.max_steps)
         science = config.get("scienceworld", {})
         self.reward_mode = science.get("reward_mode", "score")
-        self.worker_cls = ray.remote(**resources_per_worker)(ScienceWorldWorker).options(
-            # Scoped to these workers, never exported to other environments.
-            runtime_env={"env_vars": {"JAVA_TOOL_OPTIONS": science.get("java_options", "-Xmx512m")}},
-        )
+        # Keep the existing native environment; the optional interpreter only
+        # isolates its CPU simulator dependencies from the CUDA trainer.
+        runtime = {"env_vars": {"JAVA_TOOL_OPTIONS": scienceworld_java_options(
+            science.get("java_options", "-Xmx512m"))}}
+        worker_python = os.environ.get('SCIENCEWORLD_WORKER_PYTHON')
+        if worker_python:
+            executable = Path(worker_python)
+            if not executable.is_file():
+                raise ValueError('ScienceWorld worker Python does not exist')
+            prefix = executable.resolve().parent.parent
+            runtime['py_executable'] = str(executable)
+            runtime['env_vars'].update({
+                'PYTHONPATH': str(Path(__file__).resolve().parents[4]),
+                'JAVA_HOME': str(prefix/'lib/jvm'),
+                'JVM_PATH': str(prefix/'lib/jvm/lib/server/libjvm.so'),
+                'PATH': str(prefix/'lib/jvm/bin') + ':' + str(prefix/'bin') + ':' + os.environ.get('PATH',''),
+                'LD_LIBRARY_PATH': str(prefix/'lib'),
+                'CUDA_VISIBLE_DEVICES': '', 'PYTHONNOUSERSITE': '1',
+                'OMP_NUM_THREADS': '1', 'OPENBLAS_NUM_THREADS': '1',
+            })
+        self.worker_cls = ray.remote(**resources_per_worker)(ScienceWorldWorker).options(runtime_env=runtime)
 
     def reset(self, kwargs):
         if kwargs is None or not 0 < len(kwargs) <= self.capacity:
