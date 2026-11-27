@@ -1,0 +1,7 @@
+v16 — role-specific poses and brighter semantic emphasis
+Native editable PPT labels, equations, icons, hachure, borders and connections retained.
+Three new built-in imagegen transparent character assets: observe, act, compare; exact prompts in assets/generation_prompts.md. Existing human planner and reviser already have different actions and occur once each.
+Execution azure #087FCB; rewrite raspberry #E12676; shared-parameter update violet #773EC8; success emerald #009E73; reward/budget amber #E9A523.
+Ratio-clipping mini-graph moved beside the policy objective instead of taking a separate lower band. Advantage broadcasting and skill summary tightened. Both detail frames remain aligned (top562,bottom976); inference top991. Typeface sizes unchanged.
+Shared-policy parameter loop and joint update use violet to distinguish the parameter return from blue original-trajectory and pink accepted-target flows. The comparison character replaces the evidence eye and its input/output arrows are reconnected.
+Full verification: verify_export.py, check_layout.py; no text-width issues, glyph containment issues, font substitutions or multiple native arrowheads. Main-stage numbering1/2/3 and detail2/3 unchanged.

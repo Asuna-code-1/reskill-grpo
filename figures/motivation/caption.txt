@@ -1,0 +1,7 @@
+Motivation for ReSkill-GRPO. An agent observes, acts, and receives further observations. Comparing trajectory returns supplies relative signals for policy updates, but does not explicitly construct a skill-revision target. Feedback can suggest procedural behavior: check conditions before acting, inspect the effect after acting, and retain supported steps. These examples are schematic, not empirical claims. Accepted, task-specific revisions supervise the same policy under task-only prompts. At inference, the task conditions fresh skill generation, followed by action; rewriting and distillation are absent.
+
+v4图标表达：观察/动作/再观察由眼睛和操作光标表示；回报比较用天平，更新用参数芯片；三条规则分别用检查表→动作、动作→观察、有效步骤→清单表示；底部用任务文档→技能卡→操作机器人表示执行前准备和行动。每条箭头只有一个末端箭头。
+
+保持85.09×149.35mm竖版单栏尺寸、手绘断口边框和细铅笔斜线填充。没有为了增加图标而新增算法阶段、额外模型或实验结果。PPT原生图形与文字可编辑，角色仍为独立透明PNG。
+
+依据：Self-Distillation-AgentRL/docs/reskill_grpo.md，reskill_grpo.py的_rewrite_prompt、finish_rollout及sft_payload。筛选中的Original success指默认原始执行证据要求，不表示已验证改写目标性能更高。

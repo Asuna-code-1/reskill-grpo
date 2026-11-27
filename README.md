@@ -6,6 +6,10 @@
 
 ReSkill-GRPO 在执行任务之前生成一个任务相关的 Skill，让同一组轨迹共享该 Skill；执行结束后，模型根据轨迹与环境反馈改写 Skill，再把通过筛选的改写结果用于辅助 SFT。生成、执行和改写使用同一个策略模型，不需要预先准备静态 Skill 库或额外的改写教师模型。
 
+## 论文图与实验配置
+
+[图表目录](figures/README.md)提供方法总览、motivation、Skill 改写统计和 ALFWorld 耗时对照，以及已有的可编辑源文件。[历史实验配置](configs/recipes)保留逐次启动或配置检查时记录的环境变量、启动命令和 Hydra 覆盖项，包含纯 GRPO、Initial-Skill-only 和完整方法。文件名中的步数是计划预算，配置检查和重试记录也包含在内。跨机器使用时须调整绝对路径。
+
 ## 方法流程
 
 ```mermaid

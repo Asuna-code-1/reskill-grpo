@@ -1,0 +1,5 @@
+Reused unchanged from draw-skills-motivation_method/skills/motivation/assets/icons.
+book: https://cdn-icons-png.flaticon.com/512/3534/3534033.png
+checklist: https://cdn-icons-png.flaticon.com/512/2098/2098402.png
+robot: https://cdn-icons-png.flaticon.com/512/4712/4712109.png
+Authors and publication licenses not verified; see source skill references/icon-sources.md.
